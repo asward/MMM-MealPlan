@@ -1,9 +1,18 @@
 Module.register("MMM-MealPlan",{
     index: 0,
     meal_plan: [],
+    loaded: false,
+    error: null,
     defaults:{
         num_days: 7,
         generateMeals: false ,
+        source: "local", // "local" (web UI + local db) or "hhhl" (HowHotHowLong API)
+        updateInterval: 60*60*1000,
+        hhhl: {
+            baseUrl: "https://www.howhothowlong.com",
+            apiKey: "",
+            meal: "",
+        },
     },
 
     //SELECTS and lists your meals for the week! Enter list of all meals you regularly prepare. Browse
@@ -25,6 +34,14 @@ Module.register("MMM-MealPlan",{
 	getDom: function() {
         var self = this ;
 
+        if (!self.loaded){
+            //NOTHING TO SHOW YET: SAY WHY INSTEAD OF RENDERING AN EMPTY TABLE
+            var status = document.createElement("div");
+            status.classList.add('small', 'dimmed');
+            status.textContent = self.error ? ('Meal plan unavailable: ' + self.error) : 'Loading meal plan...';
+            return status;
+        }
+
         if (self.meal_plan){
             var wrapper = document.createElement("div");
             var table = document.createElement("table");
@@ -36,7 +53,7 @@ Module.register("MMM-MealPlan",{
                 
                 td_date.innerHTML = moment(el.date).format('ddd');
                 var td_name  =  document.createElement("td");
-                td_name.innerHTML = el.name ;
+                td_name.textContent = el.name ;
                 tr.appendChild(td_date);
                 tr.appendChild(td_name);
                 table.appendChild(tr) ;
@@ -58,7 +75,7 @@ Module.register("MMM-MealPlan",{
         this.getMealPlan();
         setInterval(()=>{
             this.getMealPlan();
-        },60*60*1000);
+        },this.config.updateInterval);
         
     },
     
@@ -72,8 +89,15 @@ Module.register("MMM-MealPlan",{
             
             Log.log(this.name + " received a module notification: " + notification);
             self.meal_plan = payload;
+            self.loaded = true;
+            self.error = null;
             self.updateDom(0);
-        }  else if(notification = "MEAL_PLAN_UPDATED"){
+        } else if (notification == "MEAL_PLAN_ERROR") {
+            //KEEP THE LAST GOOD PLAN; ONLY SHOWN WHEN NOTHING HAS LOADED YET
+            Log.error(this.name + " " + payload.message);
+            self.error = payload.message;
+            self.updateDom(0);
+        }  else if(notification == "MEAL_PLAN_UPDATED"){
             self.getMealPlan() ;      
         }
     },
@@ -81,4 +105,4 @@ Module.register("MMM-MealPlan",{
 	getScripts: function() {
         return ["moment.js"];
 	},
-});
+});
