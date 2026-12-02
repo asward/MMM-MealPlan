@@ -4,6 +4,13 @@ Module.register("MMM-MealPlan",{
     defaults:{
         num_days: 7,
         generateMeals: false ,
+        source: "local", // "local" (web UI + local db) or "hhhl" (HowHotHowLong API)
+        updateInterval: 60*60*1000,
+        hhhl: {
+            baseUrl: "https://www.howhothowlong.com",
+            apiKey: "",
+            meal: "",
+        },
     },
 
     //SELECTS and lists your meals for the week! Enter list of all meals you regularly prepare. Browse
@@ -36,7 +43,7 @@ Module.register("MMM-MealPlan",{
                 
                 td_date.innerHTML = moment(el.date).format('ddd');
                 var td_name  =  document.createElement("td");
-                td_name.innerHTML = el.name ;
+                td_name.textContent = el.name ;
                 tr.appendChild(td_date);
                 tr.appendChild(td_name);
                 table.appendChild(tr) ;
@@ -58,7 +65,7 @@ Module.register("MMM-MealPlan",{
         this.getMealPlan();
         setInterval(()=>{
             this.getMealPlan();
-        },60*60*1000);
+        },this.config.updateInterval);
         
     },
     
@@ -73,7 +80,7 @@ Module.register("MMM-MealPlan",{
             Log.log(this.name + " received a module notification: " + notification);
             self.meal_plan = payload;
             self.updateDom(0);
-        }  else if(notification = "MEAL_PLAN_UPDATED"){
+        }  else if(notification == "MEAL_PLAN_UPDATED"){
             self.getMealPlan() ;      
         }
     },
@@ -81,4 +88,4 @@ Module.register("MMM-MealPlan",{
 	getScripts: function() {
         return ["moment.js"];
 	},
-});
+});

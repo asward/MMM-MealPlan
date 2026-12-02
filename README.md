@@ -26,6 +26,35 @@ modules: [
 ```
 You can create, delete or edit announcements using a modern web browser and visiting http://your-mirror-host/mealplan. 
 
+## Configuration
+| Option | Default | Description |
+| --- | --- | --- |
+| `source` | `"local"` | Where the plan comes from. `"local"` uses the built-in web UI at `/mealplan`. `"hhhl"` pulls the plan from [HowHotHowLong](https://www.howhothowlong.com). |
+| `num_days` | `7` | Number of days to show, starting today. |
+| `updateInterval` | `3600000` | How often to refresh the plan, in milliseconds. |
+| `hhhl.baseUrl` | `"https://www.howhothowlong.com"` | HowHotHowLong server. Override only for a self-hosted instance. |
+| `hhhl.apiKey` | `""` | HowHotHowLong API key (`hhhl_...`). Required when `source` is `"hhhl"`. |
+| `hhhl.meal` | `""` | Optional meal-name filter, such as `"Dinner"`. Empty shows every meal of the day. |
+
+### Using HowHotHowLong
+Create an API key in HowHotHowLong under your account's API keys page, then:
+```javascript
+{
+    module: "MMM-MealPlan",
+    position: "lower_left",
+    config: {
+        source: "hhhl",
+        num_days: 7,
+        updateInterval: 15 * 60 * 1000,
+        hhhl: {
+            apiKey: "hhhl_...",
+            meal: "Dinner"
+        }
+    }
+}
+```
+Each day shows the meal's items (for example `Tacos, Rice`). Days with several meals show `Lunch: Soup; Dinner: Tacos`, and days with nothing planned show `???`. If a refresh fails, the mirror keeps the last plan it loaded and the error is logged by the node helper. In this mode `/mealplan` shows a link to HowHotHowLong instead of the local editor.
+
 
 ## Feature Plans
 - [ ] Track last used date/meal frequency

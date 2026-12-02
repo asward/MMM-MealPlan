@@ -9,6 +9,12 @@ const express = require('express');
 const loki = require('lokijs');
 const moment = require('moment');
 
+const HHHL_DEFAULTS = {
+    baseUrl: "https://www.howhothowlong.com",
+    apiKey: "",
+    meal: "",
+};
+
 Module = {
 	configDefaults: {num_days: 7},
 	register: function (name, moduleDefinition) {
@@ -61,14 +67,107 @@ module.exports = NodeHelper.create({
 
         if (notification == "GET_MEAL_PLAN"){
             console.log(this.name + " Sending Meal Plan ");
-            
-            self.sendSocketNotification('UPDATE_MEAL_PLAN', self.getMealPlan(payload.start_date,payload.num_days,false));
+
+            if (self.isHhhlMode()){
+                self.getHhhlMealPlan(payload.start_date,payload.num_days)
+                .then((meal_plan)=>{
+                    self.sendSocketNotification('UPDATE_MEAL_PLAN', meal_plan);
+                })
+                .catch((err)=>{
+                    //KEEP THE LAST GOOD PLAN ON THE MIRROR
+                    console.error(self.name + " HHHL fetch failed: " + err.message);
+                });
+            } else {
+                self.sendSocketNotification('UPDATE_MEAL_PLAN', self.getMealPlan(payload.start_date,payload.num_days,false));
+            }
         } 
         else if (notification === "SET_CONFIG")
         {
             this.config = payload;
-            console.log(this.config);
+            //MAGICMIRROR SHALLOW-MERGES CONFIG, SO FILL IN NESTED HHHL DEFAULTS HERE
+            this.config.hhhl = Object.assign({}, HHHL_DEFAULTS, payload.hhhl);
+            console.log(this.name + " config: source=" + this.config.source);
         }  
+    },
+
+    isHhhlMode: function(){
+        return !!this.config && this.config.source === "hhhl";
+    },
+
+    getHhhlMealPlan: async function(start_date,num_days){
+        //PULLS num_days OF MEALS FROM THE HOWHOTHOWLONG API
+        //RETURNS THE SAME SHAPE AS getMealPlan
+        var hhhl = this.config.hhhl ;
+        if (!hhhl.apiKey){
+            throw new Error("hhhl.apiKey is not set");
+        }
+
+        var start = moment(start_date,'YYYYMMDD');
+        var end = moment(start).add(num_days-1,'day');
+
+        var url = new URL(hhhl.baseUrl.replace(/\/+$/,'') + '/api/v1/meals');
+        url.searchParams.set('start', start.format('YYYY-MM-DD'));
+        url.searchParams.set('end', end.format('YYYY-MM-DD'));
+        if (hhhl.meal){
+            url.searchParams.set('meal', hhhl.meal);
+        }
+
+        var res = await fetch(url, {
+            headers: {
+                'Authorization': 'Bearer ' + hhhl.apiKey,
+                'Accept': 'application/json',
+            },
+        });
+
+        var body = null ;
+        try {
+            body = await res.json();
+        } catch (e) {
+            throw new Error("HTTP " + res.status + " (non-JSON response)");
+        }
+        if (!res.ok || !body || !body.ok){
+            var msg = body && body.error ? body.error.message + (body.error.details ? ": " + body.error.details : "") : "unknown error";
+            throw new Error("HTTP " + res.status + " " + msg);
+        }
+
+        //INDEX DAYS BY YYYYMMDD
+        var days = {} ;
+        (body.data || []).forEach((day)=>{
+            days[moment(day.date,'YYYY-MM-DD').format('YYYYMMDD')] = day.meals || [] ;
+        });
+
+        var meal_plan = [];
+        for(var i=0;i<num_days;i++){
+            var searchDate = moment(start).add(i,'day').format('YYYYMMDD') ;
+            meal_plan.push({
+                name: this.formatHhhlDay(days[searchDate] || []),
+                date: searchDate,
+                display_date: moment(searchDate,'YYYYMMDD').format('ddd, MMM DD')
+            });
+        }
+        return meal_plan ;
+    },
+
+    formatHhhlDay: function(meals){
+        //ONE MEAL -> ITS ITEMS (OR ITS NAME IF EMPTY)
+        //SEVERAL MEALS -> "Dinner: A, B; Lunch: C"
+        //NO MEALS -> '???', SAME AS LOCAL MODE
+        var describe = (meal)=> (meal.items || []).map((item)=>item.name).filter((n)=>n).join(', ');
+
+        if (meals.length === 0){
+            return '???' ;
+        }
+        if (meals.length === 1){
+            return describe(meals[0]) || meals[0].name ;
+        }
+        return meals
+            .slice()
+            .sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0))
+            .map((meal)=>{
+                var items = describe(meal);
+                return items ? meal.name + ': ' + items : meal.name ;
+            })
+            .join('; ');
     },
 
     getRandomMeal: function(){ 
@@ -152,6 +251,10 @@ module.exports = NodeHelper.create({
         ///MAIN- MEALPLAN
         self.expressApp.route('/mealplan')
         .get(function (req, res) {
+            if (self.isHhhlMode()){
+                var notice = self.renderTemplate('/public/hhhl_notice.html', {base_url: self.config.hhhl.baseUrl});
+                return res.send(self.renderTemplate('/public/template.html', {content: notice}));
+            }
             var meal_plan_index = self.renderTemplate('/public/mealplan/mealplan_index.html', {});
             var buttons = self.renderTemplate('/public/view_meals_btn.html', {});
         
@@ -390,4 +493,4 @@ module.exports = NodeHelper.create({
         html = this.renderTemplate('/public/create.html',{list: html}) ;
         return html ;
     }
-});
+});
