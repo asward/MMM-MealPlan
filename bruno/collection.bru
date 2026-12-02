@@ -1,0 +1,18 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{apiKey}}
+}
+
+docs {
+  # HowHotHowLong (HHHL) API
+
+  Requests used by MMM-MealPlan's `source: "hhhl"` mode.
+
+  1. Pick an environment (Production or Local).
+  2. Set the secret `apiKey` variable to your `hhhl_...` key. Secret values stay on your machine and are not written to these files.
+
+  Every response is `{ ok, data, error }`. Meal endpoints return `data: [{ date, meals: [MealDTO] }]`.
+}

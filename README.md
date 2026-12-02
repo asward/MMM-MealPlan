@@ -55,6 +55,9 @@ Create an API key in HowHotHowLong under your account's API keys page, then:
 ```
 Each day shows the meal's items (for example `Tacos, Rice`). Days with several meals show `Lunch: Soup; Dinner: Tacos`, and days with nothing planned show `???`. If a refresh fails, the mirror keeps the last plan it loaded and the error is logged by the node helper. In this mode `/mealplan` shows a link to HowHotHowLong instead of the local editor.
 
+### Testing the API with Bruno
+The `bruno/` folder is a [Bruno](https://www.usebruno.com/) collection for the HHHL API. Open it in Bruno, pick the Production or Local environment, and set the secret `apiKey` variable to your `hhhl_...` key. It covers key info, today, a single date, the next 7 days (the same request this module makes), a list of dates, and a bad-key check. From the command line: `npx @usebruno/cli run --env Production --env-var apiKey=hhhl_...` inside `bruno/`.
+
 
 ## Feature Plans
 - [ ] Track last used date/meal frequency

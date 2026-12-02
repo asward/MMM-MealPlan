@@ -1,0 +1,51 @@
+meta {
+  name: Meals next 7 days
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/meals?start={{start}}&end={{end}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  start: {{start}}
+  end: {{end}}
+  ~meal: {{meal}}
+}
+
+script:pre-request {
+  // Same request MMM-MealPlan makes: today through today + 6, local dates.
+  const fmt = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  const start = new Date();
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  bru.setVar("start", fmt(start));
+  bru.setVar("end", fmt(end));
+}
+
+docs {
+  Inclusive range, at most 92 days. This mirrors what the mirror module requests.
+}
+
+tests {
+  test("returns the ok envelope", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.ok).to.equal(true);
+    expect(res.body.error).to.equal(null);
+  });
+
+  test("data is a list of days", function() {
+    expect(res.body.data).to.be.an("array");
+    res.body.data.forEach(function(day) {
+      expect(day.date).to.match(/^\d{4}-\d{2}-\d{2}$/);
+      expect(day.meals).to.be.an("array");
+    });
+  });
+
+  test("one entry per day in range", function() {
+    expect(res.body.data.length).to.equal(7);
+  });
+}
