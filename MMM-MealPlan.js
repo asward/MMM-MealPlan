@@ -1,6 +1,8 @@
 Module.register("MMM-MealPlan",{
     index: 0,
     meal_plan: [],
+    loaded: false,
+    error: null,
     defaults:{
         num_days: 7,
         generateMeals: false ,
@@ -31,6 +33,14 @@ Module.register("MMM-MealPlan",{
 	// Override dom generator.
 	getDom: function() {
         var self = this ;
+
+        if (!self.loaded){
+            //NOTHING TO SHOW YET: SAY WHY INSTEAD OF RENDERING AN EMPTY TABLE
+            var status = document.createElement("div");
+            status.classList.add('small', 'dimmed');
+            status.textContent = self.error ? ('Meal plan unavailable: ' + self.error) : 'Loading meal plan...';
+            return status;
+        }
 
         if (self.meal_plan){
             var wrapper = document.createElement("div");
@@ -79,6 +89,13 @@ Module.register("MMM-MealPlan",{
             
             Log.log(this.name + " received a module notification: " + notification);
             self.meal_plan = payload;
+            self.loaded = true;
+            self.error = null;
+            self.updateDom(0);
+        } else if (notification == "MEAL_PLAN_ERROR") {
+            //KEEP THE LAST GOOD PLAN; ONLY SHOWN WHEN NOTHING HAS LOADED YET
+            Log.error(this.name + " " + payload.message);
+            self.error = payload.message;
             self.updateDom(0);
         }  else if(notification == "MEAL_PLAN_UPDATED"){
             self.getMealPlan() ;      

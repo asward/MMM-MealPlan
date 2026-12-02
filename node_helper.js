@@ -71,11 +71,16 @@ module.exports = NodeHelper.create({
             if (self.isHhhlMode()){
                 self.getHhhlMealPlan(payload.start_date,payload.num_days)
                 .then((meal_plan)=>{
+                    var planned = meal_plan.filter((m)=>m.name !== '???').length;
+                    console.log(self.name + " HHHL: loaded " + meal_plan.length + " days, " + planned + " with meals");
                     self.sendSocketNotification('UPDATE_MEAL_PLAN', meal_plan);
                 })
                 .catch((err)=>{
-                    //KEEP THE LAST GOOD PLAN ON THE MIRROR
-                    console.error(self.name + " HHHL fetch failed: " + err.message);
+                    //KEEP THE LAST GOOD PLAN ON THE MIRROR, BUT REPORT THE ERROR
+                    //NODE'S fetch REPORTS NETWORK ERRORS AS "fetch failed" WITH THE REAL REASON IN cause
+                    var message = err.message + (err.cause ? " (" + (err.cause.code || err.cause.message) + ")" : "");
+                    console.error(self.name + " HHHL fetch failed: " + message);
+                    self.sendSocketNotification('MEAL_PLAN_ERROR', {message: message});
                 });
             } else {
                 self.sendSocketNotification('UPDATE_MEAL_PLAN', self.getMealPlan(payload.start_date,payload.num_days,false));
@@ -112,6 +117,7 @@ module.exports = NodeHelper.create({
             url.searchParams.set('meal', hhhl.meal);
         }
 
+        console.log(this.name + " HHHL: GET " + url.toString());
         var res = await fetch(url, {
             headers: {
                 'Authorization': 'Bearer ' + hhhl.apiKey,
